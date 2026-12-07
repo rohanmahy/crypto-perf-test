@@ -11,6 +11,7 @@ is *emulated* (see caveats).
 - Raw data: `results/<target>-<library>.jsonl` (schema in `SPEC.md`).
 - Per-run notes (exact versions, flags, CPU features, verify counts, anomalies):
   `results/<target>-<library>.md`.
+- `RESULTS-ALG.md` has the same data pivoted (rows = libraries, columns = operation × algorithm).
 - Tables below are generated with `python3 -I scripts/results_tables.py results/*.jsonl`.
   `tool/target/release/cpt report results/*.jsonl` prints a single wide all-columns table instead.
 
