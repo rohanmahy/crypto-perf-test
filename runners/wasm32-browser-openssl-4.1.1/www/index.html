@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>cpt wasm32-browser openssl-4.1.1</title>
+<script>
+// runCpt(args): run `cpt <args>` (emscripten build of cpt + OpenSSL 4.1.1) in a Web Worker.
+// stdout lines -> window.cptStdout(line), stderr lines -> window.cptStderr(line) (exposed by the
+// Playwright driver when present). Resolves to the exit code.
+window.runCpt = (args) => new Promise((resolve, reject) => {
+  const w = new Worker('worker.js');
+  w.onmessage = (e) => {
+    const m = e.data;
+    if (m.type === 'out') window.cptStdout ? window.cptStdout(m.line) : console.log(m.line);
+    else if (m.type === 'err') window.cptStderr ? window.cptStderr(m.line) : console.error(m.line);
+    else if (m.type === 'exit') { w.terminate(); resolve(m.code); }
+  };
+  w.onerror = (e) => { w.terminate(); reject(new Error('worker error: ' + e.message)); };
+  w.postMessage({ args });
+});
+window.cptInfo = () => ({ crossOriginIsolated: self.crossOriginIsolated, ua: navigator.userAgent });
+</script>

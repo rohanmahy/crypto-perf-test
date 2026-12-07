@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>cpt wasm32-browser-rind</title>
+<script>
+// The Playwright driver calls window.cptRun(msg); the work runs in a module Web Worker
+// (worker.js) so the main thread stays responsive. Records/logs come back through functions
+// the driver exposes (cptRecord, cptLog).
+window.cptRun = (msg) => new Promise((resolve, reject) => {
+  const w = new Worker('./worker.js', { type: 'module' });
+  w.onmessage = (e) => {
+    const m = e.data;
+    if (m.type === 'record') window.cptRecord(m.line);
+    else if (m.type === 'log') window.cptLog(m.line);
+    else if (m.type === 'done') { resolve(m.result); w.terminate(); }
+    else if (m.type === 'error') { reject(new Error(m.error)); w.terminate(); }
+  };
+  w.onerror = (e) => { reject(new Error('worker error: ' + e.message)); w.terminate(); };
+  w.postMessage(msg);
+});
+</script>
+<p>cpt wasm32-browser-rind harness</p>

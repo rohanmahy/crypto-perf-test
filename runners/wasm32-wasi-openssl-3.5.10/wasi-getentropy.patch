@@ -1,0 +1,30 @@
+--- a/providers/implementations/rands/seeding/rand_unix.c	2026-12-07 19:01:29
++++ b/providers/implementations/rands/seeding/rand_unix.c	2026-12-07 19:01:36
+@@ -350,7 +350,27 @@
+      *
+      * Note: Sometimes getentropy() can be provided but not implemented
+      * internally. So we need to check errno for ENOSYS
++     */
++#if defined(__wasi__)
++    /*
++     * WASI (wasm32-wasip1): wasi-libc's getentropy() wraps the WASI
++     * random_get import and accepts at most 256 bytes per call.
+      */
++    {
++        unsigned char *p = buf;
++        size_t left = buflen;
++
++        while (left > 0) {
++            size_t n = left > 256 ? 256 : left;
++
++            if (getentropy(p, n) != 0)
++                return -1;
++            p += n;
++            left -= n;
++        }
++        return (ssize_t)buflen;
++    }
++#endif
+ #if !defined(__DragonFly__) && !defined(__NetBSD__) && !defined(__FreeBSD__)
+ #if defined(__GNUC__) && __GNUC__ >= 2 && defined(__ELF__) && !defined(__hpux)
+     extern int getentropy(void *buffer, size_t length) __attribute__((weak));

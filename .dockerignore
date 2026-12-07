@@ -1,0 +1,9 @@
+# Keep the Docker build context small: sources + vectors only.
+.git
+**/target
+tool/target
+results
+*.jsonl
+**/node_modules
+**/pkg
+.DS_Store

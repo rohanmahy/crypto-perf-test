@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>cpt wasm32-browser aws-lc-rs (emscripten)</title>
+<script>
+// window.cptRun(argv) -> Promise<rc>; stdout lines -> window.cptOut, stderr -> window.cptErr
+// (both exposed by the Playwright driver).
+window.cptRun = (argv) => new Promise((resolve) => {
+  const w = new Worker('worker.js');
+  w.onerror = (e) => { window.cptErr('worker error: ' + e.message); resolve(102); };
+  w.onmessage = (ev) => {
+    const m = ev.data;
+    if (m.t === 'out') window.cptOut(m.s);
+    else if (m.t === 'err') window.cptErr(m.s);
+    else if (m.t === 'exit') { w.terminate(); resolve(m.rc); }
+  };
+  w.postMessage({ argv });
+});
+</script>
+<p>cpt aws-lc-rs (emscripten)</p>

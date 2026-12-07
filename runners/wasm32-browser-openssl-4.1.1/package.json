@@ -1,0 +1,9 @@
+{
+  "name": "cpt-wasm32-browser-openssl-4.1.1",
+  "private": true,
+  "type": "module",
+  "description": "Playwright driver for cpt (OpenSSL 4.1.1 libcrypto built with emscripten) in headless Chromium",
+  "dependencies": {
+    "playwright": "1.65.2"
+  }
+}

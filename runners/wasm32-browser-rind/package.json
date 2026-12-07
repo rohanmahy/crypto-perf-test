@@ -1,0 +1,9 @@
+{
+  "name": "cpt-browser-rind-driver",
+  "private": true,
+  "type": "module",
+  "description": "Playwright driver for the wasm32-browser-rind combo",
+  "dependencies": {
+    "playwright": "1.65.2"
+  }
+}

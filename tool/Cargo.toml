@@ -1,0 +1,80 @@
+[package]
+name = "cpt"
+version = "0.1.0"
+edition = "2021"
+description = "crypto-perf-test: test-vector verification and benchmarking across crypto libraries"
+publish = false
+
+[lib]
+name = "cpt"
+path = "src/lib.rs"
+
+[[bin]]
+name = "cpt"
+path = "src/main.rs"
+
+[features]
+default = ["rustcrypto"]
+rustcrypto = [
+    "dep:aes-gcm", "dep:chacha20poly1305", "dep:sha2", "dep:sha3", "dep:shake", "dep:hkdf",
+    "dep:p256", "dep:p384", "dep:p521", "dep:ml-kem", "dep:ml-dsa", "dep:ed448-goldilocks",
+    "dep:x448", "dep:x25519-dalek", "dep:ed25519-dalek", "dep:aegis", "dep:digest", "dep:rand_core",
+]
+aws-lc-rs = ["dep:aws-lc-rs"]
+openssl = ["dep:openssl", "dep:openssl-sys"]
+rind = ["dep:rind"]
+
+[dependencies]
+# core (must stay wasm32-wasip1/wasip2/unknown-unknown compatible)
+serde_json = "1"
+getrandom = { version = "0.4", features = ["sys_rng"] }
+web-time = "1"
+
+# RustCrypto backend
+aes-gcm = { version = "0.11", optional = true }
+chacha20poly1305 = { version = "0.11", optional = true }
+sha2 = { version = "0.11", optional = true }
+sha3 = { version = "0.12", optional = true }
+shake = { version = "0.1", optional = true }
+digest = { version = "0.11", optional = true }
+hkdf = { version = "0.13", optional = true }
+p256 = { version = "0.14", optional = true, default-features = false, features = ["ecdh", "ecdsa", "std", "precomputed-tables"] }
+p384 = { version = "0.14", optional = true, default-features = false, features = ["ecdh", "ecdsa", "std", "precomputed-tables"] }
+p521 = { version = "0.14", optional = true, default-features = false, features = ["ecdh", "ecdsa", "std"] }
+ml-kem = { version = "0.3", optional = true, features = ["hazmat", "getrandom"] }
+ml-dsa = { version = "0.1", optional = true, default-features = false, features = ["alloc", "getrandom"] }
+ed448-goldilocks = { version = "=0.14.0-pre.15", optional = true, default-features = false, features = ["signing", "getrandom", "alloc"] }
+x448 = { version = "=0.14.0-pre.12", optional = true, default-features = false, features = ["static_secrets"] }
+x25519-dalek = { version = "3", optional = true, features = ["static_secrets"] }
+ed25519-dalek = { version = "3", optional = true, features = ["batch", "rand_core"] }
+rand_core = { version = "0.10", optional = true }
+
+# aws-lc-rs backend
+aws-lc-rs = { version = "1.19", optional = true }
+
+# OpenSSL backend (system libcrypto found through OPENSSL_DIR)
+openssl = { version = "0.10", optional = true }
+openssl-sys = { version = "0.9", optional = true }
+
+# rind backend
+rind = { version = "0.5", optional = true }
+
+# AEGIS: native targets use the crate's bundled libaegis (C); wasm32 uses the pure-Rust feature.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+aegis = { version = "0.9", optional = true }
+
+# Browser builds (wasm32-unknown-unknown): getrandom needs its JS backend (crypto.getRandomValues).
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+getrandom = { version = "0.4", features = ["sys_rng", "wasm_js"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+aegis = { version = "0.9", optional = true, default-features = false, features = ["std", "pure-rust"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+debug = false
+
+[profile.dev]
+opt-level = 1

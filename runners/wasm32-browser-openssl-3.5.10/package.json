@@ -1,0 +1,9 @@
+{
+  "name": "cpt-wasm32-browser-openssl-3.5.10",
+  "private": true,
+  "type": "module",
+  "description": "Drives the emscripten build of cpt (OpenSSL 3.5.10) in headless Chromium",
+  "dependencies": {
+    "playwright": "1.65.2"
+  }
+}

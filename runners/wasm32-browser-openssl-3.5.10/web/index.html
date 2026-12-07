@@ -1,0 +1,24 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>cpt (emscripten, OpenSSL 3.5.10)</title></head>
+<body>
+<script>
+// runCpt(args, withVectors): run cpt in a new dedicated Web Worker (web/worker.js). stdout/stderr
+// lines are forwarded to the console with a "\x01O" / "\x01E" prefix so the Playwright driver can
+// separate them. Resolves with cpt's exit code.
+window.runCpt = (args, withVectors) => new Promise((resolve, reject) => {
+  const w = new Worker('worker.js');
+  w.onmessage = (e) => {
+    const d = e.data;
+    if (d.t === 'o') console.log('\x01O' + d.s);
+    else if (d.t === 'e') console.log('\x01E' + d.s);
+    else if (d.t === 'exit') { w.terminate(); resolve(d.rc); }
+    else if (d.t === 'error') { w.terminate(); reject(new Error(d.s)); }
+  };
+  w.onerror = (e) => { w.terminate(); reject(new Error('worker error: ' + e.message)); };
+  w.postMessage({ args, withVectors });
+});
+window.cptReady = true;
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "name": "cpt-browser-aws-lc-rs-driver",
+  "private": true,
+  "type": "module",
+  "description": "Playwright driver for the wasm32-browser-aws-lc-rs combo (emscripten build of cpt)",
+  "dependencies": {
+    "playwright": "1.65.2"
+  }
+}

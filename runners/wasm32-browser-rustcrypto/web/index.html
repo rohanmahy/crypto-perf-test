@@ -1,0 +1,24 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>cpt wasm32-browser rustcrypto</title>
+<script type="module">
+// The driver (run.mjs) calls window.cpt(cmd, args). All wasm work runs in a dedicated module
+// Web Worker (worker.js), so the main thread stays idle. Records/log lines are forwarded to the
+// driver via window.cptRecord / window.cptLog (exposed by Playwright) while the command runs.
+const worker = new Worker('./worker.js', { type: 'module' });
+let pending = null;
+worker.onmessage = (e) => {
+  const m = e.data;
+  if (m.type === 'record') { if (window.cptRecord) window.cptRecord(m.line); }
+  else if (m.type === 'log') { if (window.cptLog) window.cptLog(m.line); }
+  else if (m.type === 'done') { const p = pending; pending = null; p.resolve(m.result); }
+  else if (m.type === 'error') { const p = pending; pending = null; p.reject(new Error(m.error)); }
+};
+worker.onerror = (e) => { if (pending) { const p = pending; pending = null; p.reject(new Error(e.message)); } };
+window.cpt = (cmd, args) => new Promise((resolve, reject) => {
+  if (pending) return reject(new Error('busy'));
+  pending = { resolve, reject };
+  worker.postMessage({ cmd, args: args || {} });
+});
+window.cptReady = true;
+</script>
