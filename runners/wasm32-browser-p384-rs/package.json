@@ -1,0 +1,9 @@
+{
+  "name": "cpt-wasm32-browser-p384-rs",
+  "private": true,
+  "type": "module",
+  "description": "Playwright driver for the cpt p384-rs wasm32-browser benchmark",
+  "dependencies": {
+    "playwright": "1.65.2"
+  }
+}

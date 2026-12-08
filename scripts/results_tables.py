@@ -14,9 +14,10 @@ import sys
 from collections import defaultdict
 
 TARGETS = ["aarch64-linux", "amd64-linux", "wasm32-wasi", "wasm32-browser"]
-LIBS = ["rustcrypto", "aws-lc-rs", "openssl-3.5.10", "openssl-4.1.1", "rind"]
+LIBS = ["rustcrypto", "aws-lc-rs", "openssl-3.5.10", "openssl-4.1.1", "rind", "p384-rs", "ed448-rs"]
 LIB_TITLES = {"rustcrypto": "RustCrypto", "aws-lc-rs": "aws-lc-rs", "openssl-3.5.10": "OpenSSL 3.5.10",
-              "openssl-4.1.1": "OpenSSL 4.1.1", "rind": "Rind"}
+              "openssl-4.1.1": "OpenSSL 4.1.1", "rind": "Rind",
+              "p384-rs": "p384-rs", "ed448-rs": "ed448-rs"}
 TARGET_TITLES = {
     "aarch64-linux": "aarch64-linux (native arm64, Docker/OrbStack on M4 Pro)",
     "amd64-linux": "amd64-linux (EMULATED: Rosetta 2, no AVX/AVX2/SHA-NI/ADX/VAES)",

@@ -5,8 +5,11 @@ use std::{env, fs, path::PathBuf};
 const CRATES: &[&str] = &[
     "aes-gcm", "chacha20poly1305", "sha2", "sha3", "shake", "hkdf", "p256", "p384", "p521",
     "ml-kem", "ml-dsa", "ed448-goldilocks", "x448", "x25519-dalek", "ed25519-dalek", "aegis",
-    "aws-lc-rs", "aws-lc-sys", "openssl", "openssl-sys", "rind",
+    "aws-lc-rs", "aws-lc-sys", "openssl", "openssl-sys", "rind", "p384-rs", "ed448-rs",
 ];
+
+/// Git dependencies whose pinned revision is reported too (`CPT_REV_<NAME>`, 7 hex digits).
+const GIT_CRATES: &[&str] = &["p384-rs", "ed448-rs"];
 
 fn main() {
     let mut dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
@@ -30,6 +33,11 @@ fn main() {
         let ver = find(&text, c).unwrap_or_else(|| "unknown".into());
         let key = format!("CPT_VER_{}", c.replace('-', "_").to_uppercase());
         println!("cargo:rustc-env={key}={ver}");
+    }
+    for c in GIT_CRATES {
+        let rev = find_rev(&text, c).unwrap_or_else(|| "unknown".into());
+        let key = format!("CPT_REV_{}", c.replace('-', "_").to_uppercase());
+        println!("cargo:rustc-env={key}={rev}");
     }
     println!("cargo:rustc-env=CPT_TARGET={}", env::var("TARGET").unwrap_or_default());
     println!("cargo:rustc-env=CPT_PROFILE={}", env::var("PROFILE").unwrap_or_default());
@@ -57,6 +65,24 @@ fn find(lock: &str, name: &str) -> Option<String> {
         }
     }
     best
+}
+
+/// Short git revision of `name` from its Cargo.lock `source = "git+URL?rev=..#<full sha>"`.
+fn find_rev(lock: &str, name: &str) -> Option<String> {
+    let mut cur_name = None::<String>;
+    for line in lock.lines() {
+        if line.starts_with("[[package]]") {
+            cur_name = None;
+        } else if let Some(v) = line.strip_prefix("name = ") {
+            cur_name = Some(v.trim_matches('"').to_string());
+        } else if let Some(v) = line.strip_prefix("source = ") {
+            if cur_name.as_deref() == Some(name) {
+                let sha = v.trim_matches('"').rsplit('#').next()?;
+                return Some(sha.chars().take(7).collect());
+            }
+        }
+    }
+    None
 }
 
 fn vkey(v: &str) -> Vec<u64> {

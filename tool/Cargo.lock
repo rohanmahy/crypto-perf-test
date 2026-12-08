@@ -200,6 +200,7 @@ dependencies = [
  "digest",
  "ed25519-dalek",
  "ed448-goldilocks",
+ "ed448-rs",
  "getrandom",
  "hkdf",
  "ml-dsa",
@@ -208,6 +209,7 @@ dependencies = [
  "openssl-sys",
  "p256",
  "p384",
+ "p384-rs",
  "p521",
  "rand_core",
  "rind",
@@ -405,6 +407,11 @@ dependencies = [
  "signature",
  "subtle",
 ]
+
+[[package]]
+name = "ed448-rs"
+version = "0.1.0"
+source = "git+https://github.com/rohanmahy/ed448-rs?rev=63c5fe6fe70a8cb43c18901a2f5ee4b8a3881afe#63c5fe6fe70a8cb43c18901a2f5ee4b8a3881afe"
 
 [[package]]
 name = "elliptic-curve"
@@ -784,6 +791,11 @@ dependencies = [
  "primeorder",
  "sha2",
 ]
+
+[[package]]
+name = "p384-rs"
+version = "0.1.0"
+source = "git+https://github.com/rohanmahy/p384-rs?rev=eca0be429d59900c79ce9fb17e6b4ffa6ba857b4#eca0be429d59900c79ce9fb17e6b4ffa6ba857b4"
 
 [[package]]
 name = "p521"

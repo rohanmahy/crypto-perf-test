@@ -55,7 +55,7 @@ impl Args {
 fn backends(names: &[String]) -> Vec<&'static dyn cpt::api::Backend> {
     let all = backend::all();
     if all.is_empty() {
-        eprintln!("no backends compiled in (enable a cargo feature: rustcrypto, aws-lc-rs, openssl, rind)");
+        eprintln!("no backends compiled in (enable a cargo feature: rustcrypto, aws-lc-rs, openssl, rind, p384-rs, ed448-rs)");
         std::process::exit(2);
     }
     if names.is_empty() {

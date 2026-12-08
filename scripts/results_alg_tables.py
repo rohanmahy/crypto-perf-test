@@ -16,9 +16,10 @@ TARGET_TITLES = {
     "wasm32-wasi": "wasm32-wasi (wasmtime 51.0.1, wasip1, simd128)",
     "wasm32-browser": "wasm32-browser (headless Chromium 159, Web Worker, simd128)",
 }
-LIBS = ["rustcrypto", "aws-lc-rs", "openssl-3.5.10", "openssl-4.1.1", "rind"]
+LIBS = ["rustcrypto", "aws-lc-rs", "openssl-3.5.10", "openssl-4.1.1", "rind", "p384-rs", "ed448-rs"]
 LIB_TITLES = {"rustcrypto": "RustCrypto", "aws-lc-rs": "aws-lc-rs", "openssl-3.5.10": "OpenSSL 3.5.10",
-              "openssl-4.1.1": "OpenSSL 4.1.1", "rind": "Rind"}
+              "openssl-4.1.1": "OpenSSL 4.1.1", "rind": "Rind",
+              "p384-rs": "p384-rs", "ed448-rs": "ed448-rs"}
 
 KEM_ALGS = ["X25519", "X448", "P-256", "P-384", "P-521", "ML-KEM-768", "ML-KEM-1024",
             "MLKEM768-P256", "MLKEM768-X25519", "MLKEM1024-P384"]

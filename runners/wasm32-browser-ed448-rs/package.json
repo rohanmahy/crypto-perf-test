@@ -1,0 +1,9 @@
+{
+  "name": "cpt-wasm32-browser-ed448-rs",
+  "private": true,
+  "type": "module",
+  "description": "Playwright driver for the cpt ed448-rs wasm32-browser benchmark",
+  "dependencies": {
+    "playwright": "1.65.2"
+  }
+}

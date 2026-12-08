@@ -14,6 +14,12 @@ pub mod openssl;
 #[cfg(feature = "rind")]
 pub mod rind;
 
+#[cfg(feature = "p384-rs")]
+pub mod p384_rs;
+
+#[cfg(feature = "ed448-rs")]
+pub mod ed448_rs;
+
 /// All backends compiled into this binary.
 pub fn all() -> Vec<&'static dyn Backend> {
     #[allow(unused_mut)]
@@ -26,6 +32,10 @@ pub fn all() -> Vec<&'static dyn Backend> {
     v.push(&openssl::OpenSsl);
     #[cfg(feature = "rind")]
     v.push(&rind::Rind);
+    #[cfg(feature = "p384-rs")]
+    v.push(&p384_rs::P384Rs);
+    #[cfg(feature = "ed448-rs")]
+    v.push(&ed448_rs::Ed448Rs);
     v
 }
 

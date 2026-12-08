@@ -103,3 +103,25 @@ scripts/bench-lock.sh docker run --rm --platform linux/arm64 -v "$PWD/results:/w
 Per-target agents can extend either Dockerfile (e.g. a different `FEATURES` set, or `RUSTFLAGS`)
 without changing the layout: entrypoint `cpt`, vectors in `/work/vectors`, results via a bind
 mount on `/work/results`.
+
+## small
+
+`docker/small/Dockerfile` builds `cpt` with the single-purpose curve backends `p384-rs` and
+`ed448-rs` (one binary, select with `--backend`; pure Rust + inline asm, no C toolchain needed).
+Both are git dependencies pinned in `tool/Cargo.toml` / `tool/Cargo.lock` (`cargo build --locked`
+fetches them; the cargo git checkout dir is a shared cache mount). The image also contains
+`/usr/local/bin/cpt-oneshot` (the `oneshot` example: one-shot vs cached-key timings for results
+notes, not part of `cpt bench`). Same layout as `native`: entrypoint `cpt`, vectors in
+`/work/vectors`, scripts in `/work/scripts`. Build args: `FEATURES` (default
+`p384-rs,ed448-rs`), `RUSTFLAGS` (default empty), `RUST_VERSION` / `DEBIAN`.
+
+On x86_64, p384-rs selects its BMI2+ADX (MULX) field code by CPUID at run time; Rosetta 2 (the
+emulated `linux/amd64` platform on Apple silicon) has no ADX, so the baseline `mul`/`adc` asm is
+used there. `cpt info` prints the field backend in use.
+
+```sh
+docker build --platform linux/arm64 -f docker/small/Dockerfile -t cpt-small:arm64 .
+docker build --platform linux/amd64 -f docker/small/Dockerfile -t cpt-small:amd64 .   # emulated on Apple silicon
+docker run --rm --platform linux/arm64 cpt-small:arm64 verify
+docker run --rm --platform linux/arm64 --entrypoint cpt-oneshot cpt-small:arm64 --time-ms 300
+```

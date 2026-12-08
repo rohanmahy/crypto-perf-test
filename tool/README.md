@@ -9,6 +9,8 @@
 | `aws-lc-rs` | `aws-lc-rs` (native API) | needs a C toolchain + cmake to build AWS-LC |
 | `openssl` | system libcrypto via `openssl`/`openssl-sys` + raw EVP FFI | one build per OpenSSL version, found through `OPENSSL_DIR` |
 | `rind` | `rind` 0.5 (native `rind::` API) | pure Rust (assembly in Rust source) |
+| `p384-rs` | [`p384-rs`](https://github.com/rohanmahy/p384-rs) 0.1.0, git rev `eca0be4` (features `hazmat`, `std`) | P-384 only: ECDSA-SHA384 + raw ECDH. Pure Rust; field arithmetic in inline asm on aarch64/x86_64 (x86_64: BMI2+ADX MULX path chosen by CPUID, baseline `mul`/`adc` otherwise), SIMD128 on wasm32 when built with `+simd128`, portable otherwise |
+| `ed448-rs` | [`ed448-rs`](https://github.com/rohanmahy/ed448-rs) 0.1.0, git rev `63c5fe6` (feature `hazmat`) | Ed448 + raw X448 only. Pure Rust; field arithmetic in inline asm on aarch64/x86_64 (baseline instructions only, no BMI2/ADX path), SIMD128 on wasm32 with `+simd128`, portable otherwise |
 
 A binary may contain several backends; `--backend` selects among them.
 
@@ -41,12 +43,26 @@ cd tool
 cargo build --release                                            # rustcrypto only
 cargo build --release --no-default-features --features aws-lc-rs
 cargo build --release --no-default-features --features rind
+cargo build --release --no-default-features --features p384-rs     # or ed448-rs, or p384-rs,ed448-rs
 cargo build --release --features rustcrypto,aws-lc-rs,rind        # several backends in one binary
 OPENSSL_DIR=/opt/openssl cargo build --release --no-default-features --features openssl
 cargo test                                                       # unit tests (hybrid, records, DER)
 ```
 
 Use a separate `CARGO_TARGET_DIR` per feature set when building concurrently.
+
+### p384-rs / ed448-rs
+
+Single-purpose curve libraries, pulled as git dependencies pinned to a revision (Cargo.lock
+records it; `library_version` is `"<crate version> (<short rev>)"`). Both take
+caller-supplied randomness: the backends draw it from the OS with `getrandom` inside every timed
+keygen / sign / encap. KEM rows use the crates' `hazmat` raw DH (`p384_rs::hazmat::{mul_base,
+ecdh}`, `ed448_rs::hazmat::{x448_base, x448}`), not their RFC 9180 DHKEMs. Signatures use the
+cached `SigningKey` / `VerifyingKey` objects, built outside the timed region. p384-rs's
+`VerifyingKey` precomputes wNAF tables for Q and 2^192·Q (~6 KiB), more than other libraries'
+parsed public keys hold; `cargo run --release --no-default-features --features p384-rs,ed448-rs
+--example oneshot` times the one-shot (raw-bytes) APIs against the cached ones for results notes.
+`cpt info` / `cpt list` print the field backend compiled in. Linux image: `docker/small/Dockerfile`.
 
 ### OpenSSL
 
@@ -121,122 +137,130 @@ The library target (`cpt::...`) contains all backend-neutral logic and compiles 
 
 ## Support matrix
 
-As printed by `cpt list` from a binary with all four backends (the N/A declarations do not
+As printed by `cpt list` from a binary with all six backends (the N/A declarations do not
 depend on the OpenSSL version; 3.5.10 and 4.1.1 print the same). Reuse the reasons in RESULTS.md.
 
 `yes` = measured; `N/A[n]` = not supported, reason below.
 
-| category | alg | op | rustcrypto | aws-lc-rs | openssl | rind |
-|---|---|---|---|---|---|---|
-| kem | X25519 | keygen | yes | yes | yes | yes |
-| kem | X25519 | encap | yes | yes | yes | yes |
-| kem | X25519 | decap | yes | yes | yes | yes |
-| kem | X448 | keygen | yes | N/A[1] | yes | N/A[2] |
-| kem | X448 | encap | yes | N/A[1] | yes | N/A[2] |
-| kem | X448 | decap | yes | N/A[1] | yes | N/A[2] |
-| kem | P-256 | keygen | yes | yes | yes | yes |
-| kem | P-256 | encap | yes | yes | yes | yes |
-| kem | P-256 | decap | yes | yes | yes | yes |
-| kem | P-384 | keygen | yes | yes | yes | yes |
-| kem | P-384 | encap | yes | yes | yes | yes |
-| kem | P-384 | decap | yes | yes | yes | yes |
-| kem | P-521 | keygen | yes | yes | yes | yes |
-| kem | P-521 | encap | yes | yes | yes | yes |
-| kem | P-521 | decap | yes | yes | yes | yes |
-| kem | ML-KEM-768 | keygen | yes | yes | yes | yes |
-| kem | ML-KEM-768 | encap | yes | yes | yes | yes |
-| kem | ML-KEM-768 | decap | yes | yes | yes | yes |
-| kem | ML-KEM-1024 | keygen | yes | yes | yes | yes |
-| kem | ML-KEM-1024 | encap | yes | yes | yes | yes |
-| kem | ML-KEM-1024 | decap | yes | yes | yes | yes |
-| kem | MLKEM768-P256 | keygen | yes | N/A[3] | yes | N/A[4] |
-| kem | MLKEM768-P256 | encap | yes | N/A[3] | yes | N/A[4] |
-| kem | MLKEM768-P256 | decap | yes | N/A[3] | yes | N/A[4] |
-| kem | MLKEM768-X25519 | keygen | yes | N/A[3] | yes | N/A[4] |
-| kem | MLKEM768-X25519 | encap | yes | N/A[3] | yes | N/A[4] |
-| kem | MLKEM768-X25519 | decap | yes | N/A[3] | yes | N/A[4] |
-| kem | MLKEM1024-P384 | keygen | yes | N/A[3] | yes | N/A[4] |
-| kem | MLKEM1024-P384 | encap | yes | N/A[3] | yes | N/A[4] |
-| kem | MLKEM1024-P384 | decap | yes | N/A[3] | yes | N/A[4] |
-| sig | Ed25519 | keygen | yes | yes | yes | yes |
-| sig | Ed25519 | sign | yes | yes | yes | yes |
-| sig | Ed25519 | verify | yes | yes | yes | yes |
-| sig | Ed25519 | batch-verify | yes | N/A[5] | N/A[6] | N/A[7] |
-| sig | Ed448 | keygen | yes | N/A[8] | yes | N/A[9] |
-| sig | Ed448 | sign | yes | N/A[8] | yes | N/A[9] |
-| sig | Ed448 | verify | yes | N/A[8] | yes | N/A[9] |
-| sig | Ed448 | batch-verify | N/A[10] | N/A[8] | N/A[6] | N/A[9] |
-| sig | P-256 | keygen | yes | yes | yes | yes |
-| sig | P-256 | sign | yes | yes | yes | yes |
-| sig | P-256 | verify | yes | yes | yes | yes |
-| sig | P-256 | batch-verify | N/A[11] | N/A[5] | N/A[6] | N/A[7] |
-| sig | P-384 | keygen | yes | yes | yes | yes |
-| sig | P-384 | sign | yes | yes | yes | yes |
-| sig | P-384 | verify | yes | yes | yes | yes |
-| sig | P-384 | batch-verify | N/A[12] | N/A[5] | N/A[6] | N/A[7] |
-| sig | P-521 | keygen | yes | yes | yes | yes |
-| sig | P-521 | sign | yes | yes | yes | yes |
-| sig | P-521 | verify | yes | yes | yes | yes |
-| sig | P-521 | batch-verify | N/A[13] | N/A[5] | N/A[6] | N/A[7] |
-| sig | ML-DSA-44 | keygen | yes | yes | yes | yes |
-| sig | ML-DSA-44 | sign | yes | yes | yes | yes |
-| sig | ML-DSA-44 | verify | yes | yes | yes | yes |
-| sig | ML-DSA-44 | batch-verify | N/A[14] | N/A[5] | N/A[6] | N/A[7] |
-| sig | ML-DSA-65 | keygen | yes | yes | yes | yes |
-| sig | ML-DSA-65 | sign | yes | yes | yes | yes |
-| sig | ML-DSA-65 | verify | yes | yes | yes | yes |
-| sig | ML-DSA-65 | batch-verify | N/A[14] | N/A[5] | N/A[6] | N/A[7] |
-| sig | ML-DSA-87 | keygen | yes | yes | yes | yes |
-| sig | ML-DSA-87 | sign | yes | yes | yes | yes |
-| sig | ML-DSA-87 | verify | yes | yes | yes | yes |
-| sig | ML-DSA-87 | batch-verify | N/A[14] | N/A[5] | N/A[6] | N/A[7] |
-| aead | AES-128-GCM | encrypt | yes | yes | yes | yes |
-| aead | AES-128-GCM | decrypt | yes | yes | yes | yes |
-| aead | AES-256-GCM | encrypt | yes | yes | yes | yes |
-| aead | AES-256-GCM | decrypt | yes | yes | yes | yes |
-| aead | ChaCha20-Poly1305 | encrypt | yes | yes | yes | yes |
-| aead | ChaCha20-Poly1305 | decrypt | yes | yes | yes | yes |
-| aead | AEGIS-128L | encrypt | yes | N/A[15] | N/A[16] | N/A[17] |
-| aead | AEGIS-128L | decrypt | yes | N/A[15] | N/A[16] | N/A[17] |
-| aead | AEGIS-256 | encrypt | yes | N/A[15] | N/A[16] | N/A[17] |
-| aead | AEGIS-256 | decrypt | yes | N/A[15] | N/A[16] | N/A[17] |
-| aead | AEGIS-128X2 | encrypt | yes | N/A[15] | N/A[16] | N/A[17] |
-| aead | AEGIS-128X2 | decrypt | yes | N/A[15] | N/A[16] | N/A[17] |
-| aead | AEGIS-128X4 | encrypt | yes | N/A[15] | N/A[16] | N/A[17] |
-| aead | AEGIS-128X4 | decrypt | yes | N/A[15] | N/A[16] | N/A[17] |
-| aead | AEGIS-256X2 | encrypt | yes | N/A[15] | N/A[16] | N/A[17] |
-| aead | AEGIS-256X2 | decrypt | yes | N/A[15] | N/A[16] | N/A[17] |
-| aead | AEGIS-256X4 | encrypt | yes | N/A[15] | N/A[16] | N/A[17] |
-| aead | AEGIS-256X4 | decrypt | yes | N/A[15] | N/A[16] | N/A[17] |
-| hash | SHA-256 | hash | yes | yes | yes | yes |
-| hash | SHA-384 | hash | yes | yes | yes | yes |
-| hash | SHA-512 | hash | yes | yes | yes | yes |
-| hash | SHA3-256 | hash | yes | yes | yes | yes |
-| hash | SHA3-384 | hash | yes | yes | yes | yes |
-| hash | SHA3-512 | hash | yes | yes | yes | yes |
-| kdf | HKDF-SHA256 | derive | yes | yes | yes | yes |
-| kdf | HKDF-SHA384 | derive | yes | yes | yes | yes |
-| kdf | SHAKE128 | derive | yes | N/A[18] | yes | N/A[19] |
-| kdf | SHAKE256 | derive | yes | N/A[18] | yes | N/A[19] |
+| category | alg | op | rustcrypto | aws-lc-rs | openssl | rind | p384-rs | ed448-rs |
+|---|---|---|---|---|---|---|---|---|
+| kem | X25519 | keygen | yes | yes | yes | yes | N/A[1] | N/A[2] |
+| kem | X25519 | encap | yes | yes | yes | yes | N/A[1] | N/A[2] |
+| kem | X25519 | decap | yes | yes | yes | yes | N/A[1] | N/A[2] |
+| kem | X448 | keygen | yes | N/A[3] | yes | N/A[4] | N/A[1] | yes |
+| kem | X448 | encap | yes | N/A[3] | yes | N/A[4] | N/A[1] | yes |
+| kem | X448 | decap | yes | N/A[3] | yes | N/A[4] | N/A[1] | yes |
+| kem | P-256 | keygen | yes | yes | yes | yes | N/A[1] | N/A[2] |
+| kem | P-256 | encap | yes | yes | yes | yes | N/A[1] | N/A[2] |
+| kem | P-256 | decap | yes | yes | yes | yes | N/A[1] | N/A[2] |
+| kem | P-384 | keygen | yes | yes | yes | yes | yes | N/A[2] |
+| kem | P-384 | encap | yes | yes | yes | yes | yes | N/A[2] |
+| kem | P-384 | decap | yes | yes | yes | yes | yes | N/A[2] |
+| kem | P-521 | keygen | yes | yes | yes | yes | N/A[1] | N/A[2] |
+| kem | P-521 | encap | yes | yes | yes | yes | N/A[1] | N/A[2] |
+| kem | P-521 | decap | yes | yes | yes | yes | N/A[1] | N/A[2] |
+| kem | ML-KEM-768 | keygen | yes | yes | yes | yes | N/A[1] | N/A[2] |
+| kem | ML-KEM-768 | encap | yes | yes | yes | yes | N/A[1] | N/A[2] |
+| kem | ML-KEM-768 | decap | yes | yes | yes | yes | N/A[1] | N/A[2] |
+| kem | ML-KEM-1024 | keygen | yes | yes | yes | yes | N/A[1] | N/A[2] |
+| kem | ML-KEM-1024 | encap | yes | yes | yes | yes | N/A[1] | N/A[2] |
+| kem | ML-KEM-1024 | decap | yes | yes | yes | yes | N/A[1] | N/A[2] |
+| kem | MLKEM768-P256 | keygen | yes | N/A[5] | yes | N/A[6] | N/A[7] | N/A[8] |
+| kem | MLKEM768-P256 | encap | yes | N/A[5] | yes | N/A[6] | N/A[7] | N/A[8] |
+| kem | MLKEM768-P256 | decap | yes | N/A[5] | yes | N/A[6] | N/A[7] | N/A[8] |
+| kem | MLKEM768-X25519 | keygen | yes | N/A[5] | yes | N/A[6] | N/A[7] | N/A[8] |
+| kem | MLKEM768-X25519 | encap | yes | N/A[5] | yes | N/A[6] | N/A[7] | N/A[8] |
+| kem | MLKEM768-X25519 | decap | yes | N/A[5] | yes | N/A[6] | N/A[7] | N/A[8] |
+| kem | MLKEM1024-P384 | keygen | yes | N/A[5] | yes | N/A[6] | N/A[7] | N/A[8] |
+| kem | MLKEM1024-P384 | encap | yes | N/A[5] | yes | N/A[6] | N/A[7] | N/A[8] |
+| kem | MLKEM1024-P384 | decap | yes | N/A[5] | yes | N/A[6] | N/A[7] | N/A[8] |
+| sig | Ed25519 | keygen | yes | yes | yes | yes | N/A[1] | N/A[2] |
+| sig | Ed25519 | sign | yes | yes | yes | yes | N/A[1] | N/A[2] |
+| sig | Ed25519 | verify | yes | yes | yes | yes | N/A[1] | N/A[2] |
+| sig | Ed25519 | batch-verify | yes | N/A[9] | N/A[10] | N/A[11] | N/A[1] | N/A[2] |
+| sig | Ed448 | keygen | yes | N/A[12] | yes | N/A[13] | N/A[1] | yes |
+| sig | Ed448 | sign | yes | N/A[12] | yes | N/A[13] | N/A[1] | yes |
+| sig | Ed448 | verify | yes | N/A[12] | yes | N/A[13] | N/A[1] | yes |
+| sig | Ed448 | batch-verify | N/A[14] | N/A[12] | N/A[10] | N/A[13] | N/A[1] | N/A[15] |
+| sig | P-256 | keygen | yes | yes | yes | yes | N/A[1] | N/A[2] |
+| sig | P-256 | sign | yes | yes | yes | yes | N/A[1] | N/A[2] |
+| sig | P-256 | verify | yes | yes | yes | yes | N/A[1] | N/A[2] |
+| sig | P-256 | batch-verify | N/A[16] | N/A[9] | N/A[10] | N/A[11] | N/A[1] | N/A[2] |
+| sig | P-384 | keygen | yes | yes | yes | yes | yes | N/A[2] |
+| sig | P-384 | sign | yes | yes | yes | yes | yes | N/A[2] |
+| sig | P-384 | verify | yes | yes | yes | yes | yes | N/A[2] |
+| sig | P-384 | batch-verify | N/A[17] | N/A[9] | N/A[10] | N/A[11] | N/A[18] | N/A[2] |
+| sig | P-521 | keygen | yes | yes | yes | yes | N/A[1] | N/A[2] |
+| sig | P-521 | sign | yes | yes | yes | yes | N/A[1] | N/A[2] |
+| sig | P-521 | verify | yes | yes | yes | yes | N/A[1] | N/A[2] |
+| sig | P-521 | batch-verify | N/A[19] | N/A[9] | N/A[10] | N/A[11] | N/A[1] | N/A[2] |
+| sig | ML-DSA-44 | keygen | yes | yes | yes | yes | N/A[1] | N/A[2] |
+| sig | ML-DSA-44 | sign | yes | yes | yes | yes | N/A[1] | N/A[2] |
+| sig | ML-DSA-44 | verify | yes | yes | yes | yes | N/A[1] | N/A[2] |
+| sig | ML-DSA-44 | batch-verify | N/A[20] | N/A[9] | N/A[10] | N/A[11] | N/A[1] | N/A[2] |
+| sig | ML-DSA-65 | keygen | yes | yes | yes | yes | N/A[1] | N/A[2] |
+| sig | ML-DSA-65 | sign | yes | yes | yes | yes | N/A[1] | N/A[2] |
+| sig | ML-DSA-65 | verify | yes | yes | yes | yes | N/A[1] | N/A[2] |
+| sig | ML-DSA-65 | batch-verify | N/A[20] | N/A[9] | N/A[10] | N/A[11] | N/A[1] | N/A[2] |
+| sig | ML-DSA-87 | keygen | yes | yes | yes | yes | N/A[1] | N/A[2] |
+| sig | ML-DSA-87 | sign | yes | yes | yes | yes | N/A[1] | N/A[2] |
+| sig | ML-DSA-87 | verify | yes | yes | yes | yes | N/A[1] | N/A[2] |
+| sig | ML-DSA-87 | batch-verify | N/A[20] | N/A[9] | N/A[10] | N/A[11] | N/A[1] | N/A[2] |
+| aead | AES-128-GCM | encrypt | yes | yes | yes | yes | N/A[21] | N/A[22] |
+| aead | AES-128-GCM | decrypt | yes | yes | yes | yes | N/A[21] | N/A[22] |
+| aead | AES-256-GCM | encrypt | yes | yes | yes | yes | N/A[21] | N/A[22] |
+| aead | AES-256-GCM | decrypt | yes | yes | yes | yes | N/A[21] | N/A[22] |
+| aead | ChaCha20-Poly1305 | encrypt | yes | yes | yes | yes | N/A[21] | N/A[22] |
+| aead | ChaCha20-Poly1305 | decrypt | yes | yes | yes | yes | N/A[21] | N/A[22] |
+| aead | AEGIS-128L | encrypt | yes | N/A[23] | N/A[24] | N/A[25] | N/A[21] | N/A[22] |
+| aead | AEGIS-128L | decrypt | yes | N/A[23] | N/A[24] | N/A[25] | N/A[21] | N/A[22] |
+| aead | AEGIS-256 | encrypt | yes | N/A[23] | N/A[24] | N/A[25] | N/A[21] | N/A[22] |
+| aead | AEGIS-256 | decrypt | yes | N/A[23] | N/A[24] | N/A[25] | N/A[21] | N/A[22] |
+| aead | AEGIS-128X2 | encrypt | yes | N/A[23] | N/A[24] | N/A[25] | N/A[21] | N/A[22] |
+| aead | AEGIS-128X2 | decrypt | yes | N/A[23] | N/A[24] | N/A[25] | N/A[21] | N/A[22] |
+| aead | AEGIS-128X4 | encrypt | yes | N/A[23] | N/A[24] | N/A[25] | N/A[21] | N/A[22] |
+| aead | AEGIS-128X4 | decrypt | yes | N/A[23] | N/A[24] | N/A[25] | N/A[21] | N/A[22] |
+| aead | AEGIS-256X2 | encrypt | yes | N/A[23] | N/A[24] | N/A[25] | N/A[21] | N/A[22] |
+| aead | AEGIS-256X2 | decrypt | yes | N/A[23] | N/A[24] | N/A[25] | N/A[21] | N/A[22] |
+| aead | AEGIS-256X4 | encrypt | yes | N/A[23] | N/A[24] | N/A[25] | N/A[21] | N/A[22] |
+| aead | AEGIS-256X4 | decrypt | yes | N/A[23] | N/A[24] | N/A[25] | N/A[21] | N/A[22] |
+| hash | SHA-256 | hash | yes | yes | yes | yes | N/A[21] | N/A[22] |
+| hash | SHA-384 | hash | yes | yes | yes | yes | N/A[21] | N/A[22] |
+| hash | SHA-512 | hash | yes | yes | yes | yes | N/A[21] | N/A[22] |
+| hash | SHA3-256 | hash | yes | yes | yes | yes | N/A[21] | N/A[22] |
+| hash | SHA3-384 | hash | yes | yes | yes | yes | N/A[21] | N/A[22] |
+| hash | SHA3-512 | hash | yes | yes | yes | yes | N/A[21] | N/A[22] |
+| kdf | HKDF-SHA256 | derive | yes | yes | yes | yes | N/A[21] | N/A[22] |
+| kdf | HKDF-SHA384 | derive | yes | yes | yes | yes | N/A[21] | N/A[22] |
+| kdf | SHAKE128 | derive | yes | N/A[26] | yes | N/A[27] | N/A[21] | N/A[22] |
+| kdf | SHAKE256 | derive | yes | N/A[26] | yes | N/A[27] | N/A[21] | N/A[22] |
 
 N/A reasons:
 
-1. aws-lc-rs: aws-lc-rs has no X448
-2. rind: rind has no X448
-3. aws-lc-rs: aws-lc-rs has no ML-KEM DeriveKeyPair(seed) import (only expanded-dk import) and no SHAKE256 API, both needed by the draft's seed expansion
-4. rind: needs SHAKE256 (PRG), which rind does not expose; rind's native X-Wing is not used because SPEC.md requires the generic hybrid construction
-5. aws-lc-rs: aws-lc-rs has no batch verification API
-6. openssl: OpenSSL has no batch signature verification API
-7. rind: rind has no batch verification API
-8. aws-lc-rs: aws-lc-rs has no Ed448
-9. rind: rind has no Ed448
-10. rustcrypto: ed448-goldilocks has no batch verification API
-11. rustcrypto: p256/ecdsa crate has no batch verification API
-12. rustcrypto: p384/ecdsa crate has no batch verification API
-13. rustcrypto: p521/ecdsa crate has no batch verification API
-14. rustcrypto: ml-dsa crate has no batch verification API
-15. aws-lc-rs: aws-lc-rs has no AEGIS
-16. openssl: OpenSSL has no AEGIS implementation
-17. rind: rind has no AEGIS
-18. aws-lc-rs: aws-lc-rs exposes no SHAKE/XOF API (AWS-LC has EVP_shake128/256, but only via aws-lc-sys FFI)
-19. rind: rind has no public SHAKE/XOF API (SHAKE is internal to its ML-KEM/ML-DSA)
+1. p384-rs: p384-rs implements only P-384 (ECDSA-SHA384 and ECDH)
+2. ed448-rs: ed448-rs implements only Ed448 and X448
+3. aws-lc-rs: aws-lc-rs has no X448
+4. rind: rind has no X448
+5. aws-lc-rs: aws-lc-rs has no ML-KEM DeriveKeyPair(seed) import (only expanded-dk import) and no SHAKE256 API, both needed by the draft's seed expansion
+6. rind: needs SHAKE256 (PRG), which rind does not expose; rind's native X-Wing is not used because SPEC.md requires the generic hybrid construction
+7. p384-rs: p384-rs has no ML-KEM (SPEC.md forbids mixing in another library's primitive)
+8. ed448-rs: ed448-rs has no ML-KEM (SPEC.md forbids mixing in another library's primitive)
+9. aws-lc-rs: aws-lc-rs has no batch verification API
+10. openssl: OpenSSL has no batch signature verification API
+11. rind: rind has no batch verification API
+12. aws-lc-rs: aws-lc-rs has no Ed448
+13. rind: rind has no Ed448
+14. rustcrypto: ed448-goldilocks has no batch verification API
+15. ed448-rs: ed448-rs has no batch verification API
+16. rustcrypto: p256/ecdsa crate has no batch verification API
+17. rustcrypto: p384/ecdsa crate has no batch verification API
+18. p384-rs: p384-rs has no batch verification API
+19. rustcrypto: p521/ecdsa crate has no batch verification API
+20. rustcrypto: ml-dsa crate has no batch verification API
+21. p384-rs: p384-rs is a P-384-only library (its SHA-384/HMAC/HKDF are internal building blocks; hazmat::sha384 exists but is out of scope)
+22. ed448-rs: ed448-rs is an Ed448/X448-only library (its SHAKE256/SHA-512/HKDF-SHA512 are internal building blocks exposed under hazmat for testing; out of scope)
+23. aws-lc-rs: aws-lc-rs has no AEGIS
+24. openssl: OpenSSL has no AEGIS implementation
+25. rind: rind has no AEGIS
+26. aws-lc-rs: aws-lc-rs exposes no SHAKE/XOF API (AWS-LC has EVP_shake128/256, but only via aws-lc-sys FFI)
+27. rind: rind has no public SHAKE/XOF API (SHAKE is internal to its ML-KEM/ML-DSA)
